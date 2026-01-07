@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Tambola Pro Max | By Prakhar Agrawal</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #00f2ff; --accent: #bc13fe; --panel: #121212; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Outfit', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { height: 100dvh; overflow: hidden; background: #000; color: #fff; display: flex; flex-direction: column; }
+        .app-shell { height: 100%; width: 100%; max-width: 420px; margin: auto; display: flex; flex-direction: column; padding: 6px; gap: 4px; }
+
+        /* Compact Header */
+        .players-box { background: var(--panel); border-radius: 8px; padding: 4px 8px; border: 1px solid #222; max-height: 40px; overflow-y: auto; }
+        .p-list { display: flex; flex-wrap: wrap; gap: 4px; }
+        .p-tag { font-size: 9px; font-weight: 900; background: var(--accent); padding: 1px 6px; border-radius: 4px; }
+        
+        .game-status { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 6px; height: 80px; }
+        .current-box { background: var(--panel); border-radius: 12px; border: 2px solid var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .history-box { background: var(--panel); border-radius: 12px; border: 1px solid #222; padding: 4px; display: flex; flex-direction: column; justify-content: center; }
+        
+        .num-now { font-size: 45px; font-weight: 900; color: var(--primary); line-height: 1; }
+        .hist-list { display: flex; justify-content: center; gap: 4px; margin-top: 4px; }
+        .hist-ball { width: 28px; height: 28px; background: #1a1a1a; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #888; border: 1px solid #333; }
+        .hist-ball:first-child { background: #222; color: #fff; border-color: var(--primary); }
+
+        /* Compact Dividends */
+        .div-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+        .div-card { background: var(--panel); border-radius: 10px; padding: 6px 2px; text-align: center; height: 75px; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid #222; }
+        .div-card b { font-size: 9px; color: #bbb; text-transform: uppercase; font-weight: 900; }
+        .div-card span { font-size: 14px; color: var(--primary); font-weight: 900; }
+        .claim-btn { background: #fff; color: #000; border: none; border-radius: 6px; font-size: 9px; padding: 4px 0; font-weight: 900; cursor: pointer; }
+        .claim-btn:disabled { background: #1a1a1a; color: #444; }
+
+        /* Ticket */
+        .ticket-area { flex-grow: 1; background: #050505; border-radius: 15px; border: 1px solid #1a1a1a; padding: 8px; display: flex; align-items: center; }
+        .t-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; width: 100%; height: 90%; }
+        .cell { background: #111; border: 1px solid #222; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; color: #fff; }
+        .cell.marked { background: var(--primary) !important; color: #000; border: none; box-shadow: 0 0 10px var(--primary); }
+
+        /* Footer */
+        .footer { display: flex; flex-direction: column; gap: 4px; padding-bottom: 2px; }
+        .controls { height: 50px; display: flex; gap: 6px; }
+        .btn-f { flex: 1; border: none; border-radius: 10px; font-weight: 900; font-size: 14px; cursor: pointer; }
+        .dev-credit { text-align: center; font-size: 9px; color: #333; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; }
+
+        .hidden { display: none !important; }
+        #toast { position: fixed; top: 15px; left: 50%; transform: translateX(-50%); background: #fff; color: #000; padding: 8px 20px; border-radius: 20px; font-weight: 900; display: none; z-index: 5000; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div id="toast">Message</div>
+
+<div id="setup-view" style="position:fixed; inset:0; background:#000; z-index:2000; display:flex; flex-direction:column; justify-content:center; padding:30px; gap:12px;">
+    <h1 style="text-align:center; color:var(--primary); font-weight:900; font-size:35px;">TAMBOLA <span style="color:var(--accent)">MAX</span></h1>
+    <input type="text" id="p-name" style="background:#111; border:1px solid #333; color:#fff; padding:15px; border-radius:12px; text-align:center; font-size:18px;" placeholder="YOUR NAME">
+    <button onclick="initPeer(true)" style="height:55px; border:none; border-radius:12px; font-weight:900; background:var(--primary); font-size:18px;">HOST GAME</button>
+    <input type="text" id="r-id" style="background:#111; border:1px solid #333; color:#fff; padding:15px; border-radius:12px; text-align:center; font-size:18px; margin-top:5px;" placeholder="ROOM CODE">
+    <button onclick="initPeer(false)" style="height:55px; border:none; border-radius:12px; font-weight:900; background:var(--accent); color:#fff; font-size:18px;">JOIN GAME</button>
+</div>
+
+<div class="app-shell hidden" id="main-ui">
+    <div class="players-box"><div id="p-list" class="p-list"></div></div>
+    
+    <div class="game-status">
+        <div class="current-box">
+            <div id="cur-num" class="num-now">--</div>
+            <div style="font-size:8px; color:var(--primary); font-weight:900; letter-spacing:1px;">CURRENT</div>
+        </div>
+        <div class="history-box">
+            <div style="font-size:8px; color:#444; font-weight:900; text-align:center; margin-bottom:2px;">LAST 5 NUMBERS</div>
+            <div id="hist-list" class="hist-list">
+                <div class="hist-ball">-</div><div class="hist-ball">-</div><div class="hist-ball">-</div><div class="hist-ball">-</div><div class="hist-ball">-</div>
+            </div>
+            <div id="num-count" style="text-align:center; font-size:9px; margin-top:6px; color:#333; font-weight:900;">CALLED: 0/90</div>
+        </div>
+    </div>
+
+    <div class="div-grid" id="prizes"></div>
+    <div class="ticket-area"><div class="t-grid" id="ticket"></div></div>
+
+    <div class="footer">
+        <div id="host-ctrl" class="controls hidden">
+            <button class="btn-f" style="flex:2; background:var(--primary); color:#000;" onclick="draw()">DRAW NUMBER</button>
+            <button class="btn-f" style="background:#222; color:#fff" onclick="copyCode()">CODE</button>
+        </div>
+        <div id="player-msg" style="text-align:center; color:#222; font-size:10px; font-weight:900; margin-bottom:2px;">LIVE SYNC</div>
+        <div class="dev-credit">Developed by Prakhar Agrawal</div>
+    </div>
+</div>
+
+<script>
+    let peer, conn, isHost, myTicket=[], called=[], players={}, lastV=null, hasWonHouse = false;
+    const dividends = [
+        {id:"e5", name:"Early 5", amt:20}, {id:"tl", name:"Top Line", amt:15, row:0},
+        {id:"ml", name:"Mid Line", amt:15, row:1}, {id:"bl", name:"Bot Line", amt:15, row:2},
+        {id:"cn", name:"Corners", amt:15}, {id:"mn", name:"Mid Num", amt:10},
+        {id:"bf", name:"Breakfast", amt:20, cols:[0,1,2]}, {id:"lc", name:"Lunch", amt:20, cols:[3,4,5]},
+        {id:"dn", name:"Dinner", amt:20, cols:[6,7,8]}, {id:"h1", name:"House 1", amt:70, isFH:true},
+        {id:"h2", name:"House 2", amt:50, isFH:true}, {id:"h3", name:"House 3", amt:30, isFH:true}
+    ];
+
+    const peerConfig = { config: { 'iceServers': [{ 'urls': 'stun:stun.l.google.com:19302' }] } };
+
+    function initPeer(h) {
+        const name = document.getElementById('p-name').value.trim();
+        if(!name) return alert("Name please!");
+        isHost = h;
+        peer = new Peer(peerConfig);
+        peer.on('open', id => {
+            document.getElementById('setup-view').style.display = 'none';
+            document.getElementById('main-ui').classList.remove('hidden');
+            buildTicket();
+            if(isHost) {
+                players[id] = name;
+                document.getElementById('host-ctrl').classList.remove('hidden');
+                document.getElementById('player-msg').classList.add('hidden');
+                peer.on('connection', c => {
+                    c.on('open', () => {
+                        c.on('data', d => {
+                            if(d.type==='JOIN') { players[c.peer] = d.name; broadcast(); }
+                            if(d.type==='CLAIM') finalizeValidation(d);
+                        });
+                    });
+                });
+                setInterval(broadcast, 1000);
+            } else { connectToHost(name); }
+        });
+    }
+
+    function connectToHost(name) {
+        const rid = document.getElementById('r-id').value.trim();
+        conn = peer.connect(rid, { reliable: true });
+        conn.on('open', () => {
+            conn.send({type:'JOIN', name: name});
+            conn.on('data', d => {
+                if(d.type==='SYNC') {
+                    called = d.called; players = d.players;
+                    d.divs.forEach((v,i) => { dividends[i].win=v.win; dividends[i].rej=v.rej; });
+                    updateUI(called[called.length-1]);
+                }
+            });
+        });
+    }
+
+    function broadcast() {
+        if(!isHost) return;
+        const data = { type:'SYNC', called, divs:dividends, players };
+        Object.keys(peer.connections).forEach(pid => {
+            peer.connections[pid].forEach(c => { if(c.open) c.send(data); });
+        });
+        updateUI(called[called.length-1]);
+    }
+
+    function updateUI(last) {
+        document.getElementById('cur-num').innerText = last || '--';
+        document.getElementById('num-count').innerText = "CALLED: " + called.length + "/90";
+        document.getElementById('p-list').innerHTML = Object.values(players).map(p => `<div class="p-tag">${p.toUpperCase()}</div>`).join('');
+        
+        let history = [...called].reverse().slice(1, 6);
+        let histHTML = "";
+        for(let i=0; i<5; i++) histHTML += `<div class="hist-ball">${history[i] || '-'}</div>`;
+        document.getElementById('hist-list').innerHTML = histHTML;
+
+        document.getElementById('prizes').innerHTML = dividends.map((d, i) => {
+            let isLocked = d.win || (d.isFH && hasWonHouse);
+            let s = `<button class="claim-btn" ${isLocked ? 'disabled' : ''} onclick="checkLocalClaim(${i})">CLAIM</button>`;
+            if(d.win) {
+                s = `<div style="font-size:8px; color:#00ff88; font-weight:900;">🏆 ${d.win.substring(0,8).toUpperCase()}</div>`;
+                if(d.isFH && d.win === document.getElementById('p-name').value) hasWonHouse = true;
+            } else if(d.rej) {
+                s = `<div style="font-size:9px; color:var(--error); font-weight:900;">❌ FAILED</div>`;
+            }
+            return `<div class="div-card"><b>${d.name}</b><span>₹${d.amt}</span>${s}</div>`;
+        }).join('');
+
+        if(last && last !== lastV) {
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(new SpeechSynthesisUtterance(last));
+            lastV = last;
+        }
+    }
+
+    function buildTicket() {
+        const t = Array.from({length:3},()=>Array(9).fill(0));
+        let count = 0;
+        const colRanges = [[1,9],[10,19],[20,29],[30,39],[40,49],[50,59],[60,69],[70,79],[80,90]];
+        while(count < 15) {
+            let r = Math.floor(Math.random()*3), c = Math.floor(Math.random()*9);
+            if(t[r][c] === 0 && t[r].filter(x=>x!==0).length < 5) {
+                let n = Math.floor(Math.random()*(colRanges[c][1]-colRanges[c][0]+1))+colRanges[c][0];
+                if(!t.flat().includes(n)) { t[r][c] = n; count++; }
+            }
+        }
+        myTicket = t;
+        document.getElementById('ticket').innerHTML = t.flat().map(n => n?`<div class="cell" id="c-${n}" onclick="mark(${n})">${n}</div>`:`<div class="cell empty"></div>`).join('');
+    }
+
+    function mark(n) { if(called.includes(n)) document.getElementById(`c-${n}`).classList.toggle('marked'); }
+    function draw() { if(isHost && called.length<90) { let n; do{n=Math.floor(Math.random()*90)+1}while(called.includes(n)); called.push(n); broadcast(); } }
+    function copyCode() { navigator.clipboard.writeText(peer.id); showToast("Code Copied!"); }
+    function showToast(m) { const t=document.getElementById('toast'); t.innerText=m; t.style.display='block'; setTimeout(()=>t.style.display='none',2000); }
+
+    function checkLocalClaim(idx) {
+        if(dividends[idx].win) return;
+        const d = { type:'CLAIM', idx, name:document.getElementById('p-name').value, ticket:myTicket, lastNumAtClaim: called[called.length-1] };
+        if(isHost) finalizeValidation(d); else if(conn) conn.send(d);
+    }
+
+    function finalizeValidation(d) {
+        const p = dividends[d.idx];
+        if(p.win) return; 
+
+        const flat = d.ticket.flat().filter(n=>n>0);
+        let target = [];
+        if(p.id==="e5" || p.isFH) target = flat;
+        else if(p.row!==undefined) target = d.ticket[p.row].filter(n=>n>0);
+        else if(p.id==="cn") target = [d.ticket[0].find(n=>n>0), [...d.ticket[0]].reverse().find(n=>n>0), d.ticket[2].find(n=>n>0), [...d.ticket[2]].reverse().find(n=>n>0)].filter(n=>n>0);
+        else if(p.id==="mn") {
+            const midRowNums = d.ticket[1].filter(n=>n>0);
+            target = [midRowNums[2]]; 
+        } else if(p.cols) target = d.ticket.map(r=>p.cols.map(c=>r[c])).flat().filter(n=>n>0);
+
+        const realMatches = target.filter(n => called.includes(n)).length;
+        const isPatternOk = (p.id==="e5") ? realMatches>=5 : (realMatches===target.length && target.length > 0);
+        const isCurrentNumOk = target.includes(d.lastNumAtClaim);
+
+        if(isPatternOk && isCurrentNumOk) {
+            dividends[d.idx].win = d.name;
+            confetti({ particleCount: 200, spread: 80, origin: { y: 0.6 } });
+        } else {
+            dividends[d.idx].rej = d.name;
+            setTimeout(() => { dividends[d.idx].rej = null; broadcast(); }, 3000);
+        }
+        broadcast();
+    }
+</script>
+</body>
+</html>
